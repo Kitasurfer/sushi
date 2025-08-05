@@ -1,0 +1,351 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Menu Models
+model MenuItem {
+  id               String            @id @default(cuid())
+  nameDE           String
+  nameEN           String
+  nameRU           String?
+  descriptionDE    String
+  descriptionEN    String
+  descriptionRU    String?
+  category         MenuCategory
+  price            Decimal           @db.Decimal(10, 2)
+  thumbnailImage   String
+  fullImage        String
+  arModelUrl       String?
+  ingredients      String[]
+  allergens        Allergen[]
+  calories         Int
+  protein          Float
+  carbs            Float
+  fat              Float
+  fiber            Float?
+  sugar            Float?
+  salt             Float?
+  spicyLevel       Int               @default(0)
+  isVegan          Boolean           @default(false)
+  isVegetarian     Boolean           @default(false)
+  isGlutenFree     Boolean           @default(false)
+  preparationTime  Int               // in minutes
+  popularity       Int               @default(0)
+  tags             String[]
+  isAvailable      Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  
+  orderItems       OrderItem[]
+  reviews          Review[]
+  favoriteItems    FavoriteItem[]
+  
+  @@index([category])
+  @@index([isAvailable])
+}
+
+// Customer Models
+model Customer {
+  id                String            @id @default(cuid())
+  email             String            @unique
+  phone             String            @unique
+  passwordHash      String?
+  firstName         String
+  lastName          String
+  language          Language          @default(DE)
+  dietaryRestrictions String[]
+  marketingConsent  Boolean           @default(false)
+  loyaltyPoints     Int               @default(0)
+  loyaltyTier       LoyaltyTier       @default(BRONZE)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  addresses         Address[]
+  orders            Order[]
+  favoriteItems     FavoriteItem[]
+  reviews           Review[]
+  voiceSessions     VoiceSession[]
+  
+  @@index([email])
+  @@index([phone])
+}
+
+model Address {
+  id            String    @id @default(cuid())
+  customerId    String
+  street        String
+  houseNumber   String
+  postalCode    String
+  city          String
+  country       String    @default("Germany")
+  isDefault     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  orders        Order[]
+}
+
+// Order Models
+model Order {
+  id              String          @id @default(cuid())
+  orderNumber     String          @unique
+  customerId      String
+  addressId       String?
+  status          OrderStatus     @default(PENDING)
+  type            OrderType       @default(DELIVERY)
+  paymentMethod   PaymentMethod
+  paymentStatus   PaymentStatus   @default(PENDING)
+  subtotal        Decimal         @db.Decimal(10, 2)
+  deliveryFee     Decimal         @db.Decimal(10, 2)
+  discount        Decimal         @db.Decimal(10, 2) @default(0)
+  total           Decimal         @db.Decimal(10, 2)
+  notes           String?
+  deliveryTime    DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  customer        Customer        @relation(fields: [customerId], references: [id])
+  address         Address?        @relation(fields: [addressId], references: [id])
+  items           OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  payment         Payment?
+  delivery        Delivery?
+  
+  @@index([customerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id            String      @id @default(cuid())
+  orderId       String
+  menuItemId    String
+  quantity      Int
+  price         Decimal     @db.Decimal(10, 2)
+  modifications String[]
+  
+  order         Order       @relation(fields: [orderId], references: [id])
+  menuItem      MenuItem    @relation(fields: [menuItemId], references: [id])
+}
+
+model OrderStatusHistory {
+  id        String        @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  timestamp DateTime      @default(now())
+  note      String?
+  
+  order     Order         @relation(fields: [orderId], references: [id])
+}
+
+// Payment Models
+model Payment {
+  id              String          @id @default(cuid())
+  orderId         String          @unique
+  amount          Decimal         @db.Decimal(10, 2)
+  method          PaymentMethod
+  status          PaymentStatus
+  transactionId   String?
+  createdAt       DateTime        @default(now())
+  
+  order           Order           @relation(fields: [orderId], references: [id])
+}
+
+// Delivery Models
+model Delivery {
+  id              String          @id @default(cuid())
+  orderId         String          @unique
+  courierId       String?
+  status          DeliveryStatus  @default(PENDING)
+  estimatedTime   DateTime
+  actualTime      DateTime?
+  trackingUrl     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  order           Order           @relation(fields: [orderId], references: [id])
+  courier         Courier?        @relation(fields: [courierId], references: [id])
+  trackingPoints  TrackingPoint[]
+}
+
+model Courier {
+  id              String          @id @default(cuid())
+  name            String
+  phone           String          @unique
+  email           String          @unique
+  status          CourierStatus   @default(OFFLINE)
+  currentLat      Float?
+  currentLng      Float?
+  createdAt       DateTime        @default(now())
+  
+  deliveries      Delivery[]
+}
+
+model TrackingPoint {
+  id          String      @id @default(cuid())
+  deliveryId  String
+  lat         Float
+  lng         Float
+  timestamp   DateTime    @default(now())
+  
+  delivery    Delivery    @relation(fields: [deliveryId], references: [id])
+}
+
+// Voice Assistant Models
+model VoiceSession {
+  id              String              @id @default(cuid())
+  customerId      String?
+  language        Language
+  startTime       DateTime            @default(now())
+  endTime         DateTime?
+  resultingOrderId String?
+  feedback        Int?                // 1-5 rating
+  
+  customer        Customer?           @relation(fields: [customerId], references: [id])
+  turns           ConversationTurn[]
+}
+
+model ConversationTurn {
+  id            String        @id @default(cuid())
+  sessionId     String
+  speaker       Speaker
+  text          String
+  intent        String?
+  sentiment     Float?
+  timestamp     DateTime      @default(now())
+  
+  session       VoiceSession  @relation(fields: [sessionId], references: [id])
+}
+
+// Review Models
+model Review {
+  id          String      @id @default(cuid())
+  customerId  String
+  menuItemId  String
+  rating      Int         // 1-5
+  comment     String?
+  createdAt   DateTime    @default(now())
+  
+  customer    Customer    @relation(fields: [customerId], references: [id])
+  menuItem    MenuItem    @relation(fields: [menuItemId], references: [id])
+}
+
+// Favorite Items
+model FavoriteItem {
+  id          String      @id @default(cuid())
+  customerId  String
+  menuItemId  String
+  createdAt   DateTime    @default(now())
+  
+  customer    Customer    @relation(fields: [customerId], references: [id])
+  menuItem    MenuItem    @relation(fields: [menuItemId], references: [id])
+  
+  @@unique([customerId, menuItemId])
+}
+
+// Enums
+enum MenuCategory {
+  MAKI
+  NIGIRI
+  URAMAKI
+  SPECIAL_ROLLS
+  SASHIMI
+  SETS
+  APPETIZERS
+  SOUPS
+  DESSERTS
+  DRINKS
+}
+
+enum Allergen {
+  GLUTEN
+  SHELLFISH
+  EGG
+  FISH
+  PEANUT
+  SOY
+  MILK
+  NUTS
+  CELERY
+  MUSTARD
+  SESAME
+  SULPHITES
+  LUPIN
+  MOLLUSCS
+}
+
+enum Language {
+  DE
+  EN
+  RU
+  TR
+}
+
+enum LoyaltyTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum OrderType {
+  DELIVERY
+  PICKUP
+  DINE_IN
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  PAYPAL
+  KLARNA
+  SEPA
+  CRYPTO
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum DeliveryStatus {
+  PENDING
+  ASSIGNED
+  PICKED_UP
+  ON_THE_WAY
+  DELIVERED
+  FAILED
+}
+
+enum CourierStatus {
+  AVAILABLE
+  BUSY
+  OFFLINE
+}
+
+enum Speaker {
+  USER
+  ASSISTANT
+}
