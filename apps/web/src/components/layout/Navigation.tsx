@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Menu, X, ShoppingCart, User, Phone, Star, Home } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import { useCart } from '@/store/useCart';
 
 const navigationItems = [
   { href: '/', label: 'Home', icon: null },
@@ -18,6 +19,8 @@ export const Navigation = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [showHomeButton, setShowHomeButton] = useState(false);
   const pathname = usePathname();
+  const { items } = useCart();
+  const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
   const toggleMenu = () => setIsOpen(!isOpen);
 
@@ -72,9 +75,11 @@ export const Navigation = () => {
                 className="relative p-2 text-gray-700 hover:text-orange-600 transition-colors"
               >
                 <ShoppingCart className="w-6 h-6" />
-                <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
-                  3
-                </span>
+                {itemCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+                    {itemCount}
+                  </span>
+                )}
               </Link>
             </div>
           </div>
@@ -97,9 +102,11 @@ export const Navigation = () => {
               {/* Mobile Cart */}
               <Link href="/cart" className="relative p-2">
                 <ShoppingCart className="w-6 h-6 text-gray-700" />
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
-                  3
-                </span>
+                {itemCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+                    {itemCount}
+                  </span>
+                )}
               </Link>
 
               {/* Hamburger Button */}
